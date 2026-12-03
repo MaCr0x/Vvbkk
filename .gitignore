@@ -1,0 +1,14 @@
+# Archivos de Roblox Studio (se guardan en la nube de Roblox o en local, no en git)
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+*.rbxm
+# Herramientas
+/Packages
+/ServerPackages
+sourcemap.json
+# Sistema
+.DS_Store
+Thumbs.db
+__pycache__/
