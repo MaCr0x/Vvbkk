@@ -28,11 +28,15 @@
 | Nombre del juego | PENDIENTE | 11 |
 | Jugadores visibles como fantasmas | PROPUESTA | 02 |
 | ¿Volver al aeródromo para comprar o tienda desde cualquier país? | PROPUESTA | Tienda desde cualquier país (07) |
+| Guardado de datos | ACEPTADO | DataService propio con ProfileStore, como dice 09. Marcos dejó la decisión a Claude (2026-12-03). No se usa el paquete "Datastore & Purchase System" (controla los datos, la aparición del personaje y `ProcessReceipt`) |
+| Plantilla de UI | ACEPTADO | Studded UI (RBLX Essentials), solo diseño, licencia comercial. Las pantallas que no trae se hacen con su menú en blanco. Falta comprobarla en móvil. No se usan DailyRewards ni Spin sin hablarlo |
+| Paquetes de sonido y notificaciones (RBLX Essentials) | ACEPTADO, con reserva | Notificaciones en H3+, sonido en H6. Sin licencia escrita: ver `LICENCIAS_ASSETS.md` |
+| Nombre de trabajo | ACEPTADO | Sky Hop hasta decidir el nombre final |
 
 ## Preguntas abiertas para Marcos
 1. Cámara: ¿lateral o detrás? (se decide jugando en T1.4)
 2. ¿Vendes ×2 dinero o solo cosméticos al principio?
 3. ¿Nombre?
-4. ¿Qué plantilla de UI? ¿Tiene versión para móvil y licencia comercial?
+4. ~~¿Qué plantilla de UI?~~ Studded UI, con licencia comercial. Queda comprobar la versión para móvil.
 5. ¿Publicas desde un grupo de Roblox?
-6. ¿Qué va primero, Sky Hop o Deepend, y cuánto tiempo le das a cada uno?
+6. ~~¿Sky Hop o Deepend?~~ Sky Hop.
