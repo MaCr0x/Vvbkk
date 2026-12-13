@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hora">
+<meta name="theme-color" content="#000000">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" id="touchIcon" href="">
+<link rel="manifest" id="manifestLink" href="">
+<title>Hora</title>
+<style>
+  :root{
+    --sat: env(safe-area-inset-top, 0px);
+    --sab: env(safe-area-inset-bottom, 0px);
+    --clock: #ffffff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;background:#000;overflow:hidden;overscroll-behavior:none}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;
+    color:#fff;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+    touch-action:none;
+  }
+
+  /* ---------- Pantalla de bloqueo ---------- */
+  #stage{position:fixed;inset:0;overflow:hidden}
+  #wall{position:absolute;inset:-2px;background-size:cover;background-position:center;transition:opacity .35s}
+  #wall::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.18),rgba(0,0,0,0) 35%,rgba(0,0,0,0) 70%,rgba(0,0,0,.25))}
+  #black{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
+  #stage.off #black{opacity:1}
+
+  #lock{position:absolute;left:0;right:0;top:calc(var(--sat) + 10px);display:flex;flex-direction:column;align-items:center}
+  #lockIcon{width:14px;height:18px;opacity:.95;margin-bottom:10px}
+  #date{font-size:21px;font-weight:600;letter-spacing:.2px;color:var(--clock);opacity:.92;text-transform:none;text-shadow:0 1px 8px rgba(0,0,0,.12)}
+  #time{
+    font-size:min(27vw,128px);font-weight:600;line-height:1;margin-top:2px;
+    letter-spacing:-.03em;color:var(--clock);font-variant-numeric:tabular-nums;
+    text-shadow:0 2px 18px rgba(0,0,0,.10);display:flex
+  }
+  #time span{display:inline-block}
+  #time span.tick{animation:tick .22s ease-out}
+  @keyframes tick{0%{opacity:.15;transform:translateY(-6%);filter:blur(3px)}100%{opacity:1;transform:none;filter:none}}
+
+  .qbtn{position:absolute;bottom:calc(var(--sab) + 34px);width:50px;height:50px;border-radius:50%;
+    background:rgba(40,40,40,.38);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+    display:flex;align-items:center;justify-content:center;transition:background .15s,transform .15s}
+  .qbtn svg{width:22px;height:22px}
+  #flash{left:46px}
+  #cam{right:46px}
+  #flash.lit{background:rgba(255,255,255,.92);transform:scale(1.08)}
+  #flash.lit svg *{stroke:#000;fill:#000}
+  #homebar{position:absolute;left:50%;bottom:calc(var(--sab) + 8px);transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:rgba(255,255,255,.9)}
+  #stage.noQuick .qbtn{display:none}
+
+  /* indicador secreto (punto diminuto encima de la barra) */
+  #dot{position:absolute;left:50%;bottom:calc(var(--sab) + 20px);width:4px;height:4px;margin-left:-2px;border-radius:50%;opacity:0;transition:opacity .2s,background .2s}
+  #dot.on{opacity:.55}
+
+  /* guía de zonas para practicar */
+  #guide{position:absolute;inset:0;display:none;pointer-events:none}
+  #guide.on{display:grid}
+  #guide div{border:1px dashed rgba(255,255,255,.25);display:flex;align-items:center;justify-content:center;
+    font-size:26px;font-weight:700;color:rgba(255,255,255,.35)}
+
+  /* ---------- Ajustes ---------- */
+  #settings{position:fixed;inset:0;background:#000;z-index:10;display:none;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    touch-action:pan-y;-webkit-user-select:none;padding:calc(var(--sat) + 8px) 16px calc(var(--sab) + 40px)}
+  #settings.open{display:block}
+  .bar{display:flex;align-items:center;justify-content:space-between;height:44px;position:sticky;top:0;background:#000;z-index:2}
+  .bar h1{font-size:17px;font-weight:600}
+  .bar button{background:none;border:0;color:#0a84ff;font-size:17px;font-weight:600;font-family:inherit}
+  h2{font-size:13px;font-weight:400;color:#8e8e93;text-transform:uppercase;margin:26px 16px 7px;letter-spacing:.3px}
+  .group{background:#1c1c1e;border-radius:12px;overflow:hidden}
+  .row{display:flex;align-items:center;justify-content:space-between;min-height:46px;padding:8px 16px;gap:12px;font-size:16px;position:relative}
+  .row + .row::before{content:"";position:absolute;top:0;left:16px;right:0;height:.5px;background:#38383a}
+  .row label{flex:1}
+  .row small{display:block;color:#8e8e93;font-size:12.5px;margin-top:2px}
+  .val{color:#8e8e93;min-width:46px;text-align:right;font-variant-numeric:tabular-nums}
+  input[type=range]{width:100%;accent-color:#0a84ff}
+  .slider{padding:4px 16px 12px}
+  select{background:#2c2c2e;color:#fff;border:0;border-radius:8px;padding:6px 8px;font-size:15px;font-family:inherit}
+  .sw{position:relative;width:51px;height:31px;flex:none}
+  .sw input{opacity:0;width:0;height:0}
+  .sw i{position:absolute;inset:0;border-radius:16px;background:#39393d;transition:.2s}
+  .sw i::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 2px 4px rgba(0,0,0,.3)}
+  .sw input:checked + i{background:#30d158}
+  .sw input:checked + i::after{transform:translateX(20px)}
+  .swatches{display:flex;gap:10px;padding:12px 16px;flex-wrap:wrap}
+  .swatch{width:44px;height:72px;border-radius:9px;border:2px solid transparent;background-size:cover;background-position:center}
+  .swatch.sel{border-color:#0a84ff}
+  .btn{display:block;width:100%;text-align:center;background:#1c1c1e;color:#0a84ff;border:0;border-radius:12px;padding:14px;font-size:17px;font-family:inherit;margin-top:10px}
+  .btn.main{background:#0a84ff;color:#fff;font-weight:600}
+  .btn.red{color:#ff453a}
+  .help{color:#d1d1d6;font-size:15px;line-height:1.45;padding:14px 16px}
+  .help ol{padding-left:20px}
+  .help li{margin:7px 0}
+  .help b{color:#fff}
+  .help .warn{color:#ffd60a}
+  .foot{color:#636366;font-size:12px;text-align:center;margin-top:22px}
+</style>
+</head>
+<body>
+
+<div id="stage" class="off">
+  <div id="wall"></div>
+  <div id="lock">
+    <svg id="lockIcon" viewBox="0 0 14 18"><path d="M3 8V5.5a4 4 0 0 1 8 0V8" fill="none" stroke="#fff" stroke-width="2"/><rect x="0.5" y="7.5" width="13" height="10" rx="2.5" fill="#fff"/></svg>
+    <div id="date"></div>
+    <div id="time"></div>
+  </div>
+  <div class="qbtn" id="flash"><svg viewBox="0 0 24 24"><path d="M8 2h8v4l-2 4v12h-4V10L8 6z" fill="none" stroke="#fff" stroke-width="1.7" stroke-linejoin="round"/><line x1="12" y1="13" x2="12" y2="16" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/></svg></div>
+  <div class="qbtn" id="cam"><svg viewBox="0 0 24 24"><path d="M3 8.5A1.5 1.5 0 0 1 4.5 7h3l1.5-2h6l1.5 2h3A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z" fill="none" stroke="#fff" stroke-width="1.7"/><circle cx="12" cy="13" r="3.5" fill="none" stroke="#fff" stroke-width="1.7"/></svg></div>
+  <div id="homebar"></div>
+  <div id="dot"></div>
+  <div id="guide"></div>
+  <div id="black"></div>
+</div>
+
+<div id="settings">
+  <div class="bar"><span style="width:60px"></span><h1>Ajustes secretos</h1><button id="closeBtn">Listo</button></div>
+
+  <h2>Cómo se hace</h2>
+  <div class="group"><div class="help">
+    <ol>
+      <li><b>Antes de enseñar nada</b>, pide al espectador un número del 1 al 10.</li>
+      <li>Toca en secreto la zona invisible de ese número. La pantalla es un teclado escondido:
+        <br><code>1 2 3</code><br><code>4 5 6</code><br><code>7 8 9</code><br><code>&nbsp;&nbsp;10&nbsp;&nbsp;</code><br>
+        (activa «Ver zonas» abajo para practicar).</li>
+      <li>La pantalla de bloqueo aparece marcando <b>la hora real + ese número de minutos</b>. Funciona como un reloj normal: si cambia el minuto, avanza sola.</li>
+      <li>Enséñale el móvil, dile que mire la hora. Luego <b>toca la pantalla</b>: la hora baja minuto a minuto, en silencio.</li>
+      <li>Termina <b>exactamente en la hora real</b>. «Mira tu móvil». Coincide.</li>
+      <li>Para volver a empezar: <b>mantén pulsado el botón de la linterna</b> (se ilumina como una linterna de verdad).</li>
+      <li>Para abrir estos ajustes: <b>mantén pulsada la esquina superior izquierda</b> 1 segundo.</li>
+    </ol>
+    <p style="margin-top:12px"><b>El problema de los segundos, resuelto:</b> la hora falsa siempre se calcula como «hora real + minutos que faltan por bajar». Si al tocar no queda tiempo suficiente antes de que cambie el minuto real, la app espera en silencio a que cambie (como mucho unos segundos), y entonces baja. Así nunca acaba un minuto por detrás. Si activas el <b>punto secreto</b>: verde = puedes tocar ya, ámbar = esperará un poco.</p>
+    <p class="warn" style="margin-top:12px">⚠️ Como app web, el iPhone muestra su barra de estado con la hora real arriba a la izquierda. Tápala con el pulgar al enseñarlo, o sujeta el móvil de forma que no se vea.</p>
+  </div></div>
+
+  <h2>Truco</h2>
+  <div class="group">
+    <div class="row"><label>Unidad</label>
+      <select id="unit"><option value="1">Minutos</option><option value="60">Horas</option></select></div>
+    <div class="row"><label>Velocidad de bajada<small>Tiempo entre cada minuto</small></label><span class="val" id="stepV"></span></div>
+    <div class="slider"><input type="range" id="step" min="0.25" max="1.5" step="0.05"></div>
+    <div class="row"><label>Pausa antes de bajar<small>Desde que tocas hasta el primer cambio</small></label><span class="val" id="delayV"></span></div>
+    <div class="slider"><input type="range" id="delay" min="0" max="3" step="0.1"></div>
+    <div class="row"><label>Margen de seguridad<small>Segundos extra antes del cambio de minuto</small></label><span class="val" id="marginV"></span></div>
+    <div class="slider"><input type="range" id="margin" min="0.5" max="5" step="0.5"></div>
+    <div class="row"><label>Zonas invisibles</label>
+      <select id="layout"><option value="pad">Teclado 3×4</option><option value="cols">2 columnas × 5</option></select></div>
+    <div class="row"><label>Pantalla inicial<small>Antes de elegir el número</small></label>
+      <select id="startMode"><option value="black">Negra (apagada)</option><option value="lock">Bloqueo con hora real</option></select></div>
+    <div class="row"><label>Empezar a bajar</label>
+      <select id="trigger"><option value="any">Toque en cualquier sitio</option><option value="time">Tocando la hora</option></select></div>
+    <div class="row"><label>Punto secreto<small>Verde: tocar ya · Ámbar: esperará</small></label><span class="sw"><input type="checkbox" id="dotOn"><i></i></span></div>
+    <div class="row"><label>Ver zonas (practicar)</label><span class="sw"><input type="checkbox" id="guideOn"><i></i></span></div>
+  </div>
+
+  <h2>Aspecto</h2>
+  <div class="group">
+    <div class="row"><label>Formato 24 horas</label><span class="sw"><input type="checkbox" id="h24"><i></i></span></div>
+    <div class="row"><label>Cero delante (09:41)</label><span class="sw"><input type="checkbox" id="lead"><i></i></span></div>
+    <div class="row"><label>Linterna y cámara</label><span class="sw"><input type="checkbox" id="quick"><i></i></span></div>
+    <div class="row"><label>Color de la hora</label><input type="color" id="clockColor" style="width:44px;height:30px;border:0;background:none"></div>
+    <div class="row"><label>Fondo de pantalla<small>Lo más creíble: tu fondo real (haz captura y recórtala)</small></label></div>
+    <div class="swatches" id="swatches"></div>
+    <div class="row"><label style="color:#0a84ff" id="pickImg">Subir foto como fondo…</label><input type="file" id="file" accept="image/*" style="display:none"></div>
+  </div>
+
+  <button class="btn main" id="tryBtn">Ir al truco</button>
+  <button class="btn red" id="resetCfg">Restablecer ajustes</button>
+  <p class="foot">Para instalar: Safari → Compartir → «Añadir a pantalla de inicio».</p>
+</div>
+
+<script>
+(() => {
+  // ---------- Configuración ----------
+  const DEFAULTS = {
+    unit: 1, step: 0.8, delay: 0.6, margin: 1.5, layout: 'pad', startMode: 'black',
+    trigger: 'any', dotOn: false, guideOn: false, h24: true, lead: true, quick: true,
+    clockColor: '#ffffff', wall: 'g0', img: null, seen: false
+  };
+  const KEY = 'timeline-magia-v1';
+  let cfg;
+  try { cfg = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(KEY) || '{}')); }
+  catch { cfg = Object.assign({}, DEFAULTS); }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch { alert('No cabe la imagen. Prueba con otra más pequeña.'); } };
+
+  const WALLS = {
+    g0: 'radial-gradient(120% 80% at 20% 10%,#5b7cfa 0%,transparent 60%),radial-gradient(120% 90% at 90% 90%,#c86dd7 0%,transparent 55%),linear-gradient(160deg,#1d2b64,#3a1c71)',
+    g1: 'radial-gradient(100% 70% at 50% 0%,#ff9a62 0%,transparent 60%),linear-gradient(180deg,#ff5f6d,#7b2ff7)',
+    g2: 'radial-gradient(90% 60% at 30% 20%,#43e97b 0%,transparent 60%),linear-gradient(170deg,#0f5132,#0b2a4a)',
+    g3: 'linear-gradient(180deg,#2c2c2e,#0a0a0a)',
+    g4: 'radial-gradient(120% 80% at 50% 0%,#a1c4fd 0%,transparent 60%),linear-gradient(180deg,#89a4d4,#2b3a67)'
+  };
+
+  // ---------- Estado ----------
+  // idle → armed → (waiting) → counting → done
+  let state = 'idle';
+  let N = 0;          // número elegido
+  let offset = 0;     // unidades que quedan por bajar
+  let timers = [];
+  const $ = id => document.getElementById(id);
+  const stage = $('stage'), timeEl = $('time'), dateEl = $('date'), dot = $('dot');
+
+  const pad2 = n => String(n).padStart(2, '0');
+  const dateFmt = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+
+  function shownDate() {
+    const now = Date.now();
+    const base = now - (now % 60000);            // minuto real actual
+    return new Date(base + offset * cfg.unit * 60000);
+  }
+  function fmtTime(d) {
+    let h = d.getHours();
+    if (!cfg.h24) h = h % 12 || 12;
+    const hs = (cfg.h24 && cfg.lead) ? pad2(h) : String(h);
+    return hs + ':' + pad2(d.getMinutes());
+  }
+
+  let lastStr = '';
+  function render() {
+    const d = shownDate();
+    const s = fmtTime(d);
+    if (s !== lastStr) {
+      const old = lastStr;
+      timeEl.innerHTML = '';
+      [...s].forEach((ch, i) => {
+        const sp = document.createElement('span');
+        sp.textContent = ch;
+        if (old && old.length === s.length && old[i] !== ch && state === 'counting') sp.className = 'tick';
+        timeEl.appendChild(sp);
+      });
+      lastStr = s;
+    }
+    const ds = dateFmt.format(d);
+    if (dateEl.textContent !== ds) dateEl.textContent = ds;
+    updateDot();
+  }
+
+  // Tiempo total que necesita la bajada (ms)
+  const neededMs = () => cfg.delay * 1000 + N * cfg.step * 1000 + cfg.margin * 1000;
+  const msToNextMinute = () => 60000 - (Date.now() % 60000);
+
+  function updateDot() {
+    if (!cfg.dotOn) { dot.className = ''; return; }
+    if (state === 'armed') {
+      dot.className = 'on';
+      dot.style.background = msToNextMinute() > neededMs() ? '#30d158' : '#ffb340';
+    } else if (state === 'waiting') {
+      dot.className = 'on'; dot.style.background = '#ffb340';
+    } else dot.className = '';
+  }
+
+  function clearTimers() { timers.forEach(clearTimeout); timers = []; }
+
+  function reset() {
+    clearTimers();
+    state = 'idle'; N = 0; offset = 0;
+    stage.classList.toggle('off', cfg.startMode === 'black');
+    lastStr = ''; render();
+  }
+
+  function arm(n) {
+    N = n; offset = n; state = 'armed';
+    stage.classList.remove('off');
+    lastStr = ''; render();
+  }
+
+  function begin() {
+    // ¿Cabe la bajada entera antes de que cambie el minuto real?
+    const left = msToNextMinute();
+    if (left > neededMs()) runCountdown();
+    else {
+      state = 'waiting'; updateDot();
+      // espera al cambio de minuto (la hora mostrada avanza sola como un reloj) y entonces baja
+      timers.push(setTimeout(runCountdown, left + 250));
+    }
+  }
+
+  function runCountdown() {
+    state = 'counting'; updateDot();
+    const stepMs = cfg.step * 1000;
+    const startAt = cfg.delay * 1000;
+    for (let i = 1; i <= N; i++) {
+      timers.push(setTimeout(() => {
+        offset = N - i;
+        render();
+        if (offset === 0) state = 'done';
+      }, startAt + i * stepMs));
+    }
+  }
+
+  // ---------- Zonas invisibles ----------
+  function zoneAt(x, y) {
+    const W = innerWidth, H = innerHeight;
+    if (cfg.layout === 'cols') {
+      const c = Math.min(1, Math.floor(x / (W / 2)));
+      const r = Math.min(4, Math.floor(y / (H / 5)));
+      return r * 2 + c + 1;                              // 1..10
+    }
+    const c = Math.min(2, Math.floor(x / (W / 3)));
+    const r = Math.min(3, Math.floor(y / (H / 4)));
+    if (r < 3) return r * 3 + c + 1;                     // 1..9
+    return c === 1 ? 10 : 0;                             // fila de abajo: solo el centro = 10
+  }
+
+  function buildGuide() {
+    const g = $('guide');
+    g.innerHTML = '';
+    if (cfg.layout === 'cols') {
+      g.style.gridTemplate = 'repeat(5,1fr)/repeat(2,1fr)';
+      for (let i = 1; i <= 10; i++) g.insertAdjacentHTML('beforeend', `<div>${i}</div>`);
+    } else {
+      g.style.gridTemplate = 'repeat(4,1fr)/repeat(3,1fr)';
+      [1,2,3,4,5,6,7,8,9,'',10,''].forEach(v => g.insertAdjacentHTML('beforeend', `<div>${v}</div>`));
+    }
+    g.classList.toggle('on', !!cfg.guideOn);
+  }
+
+  // ---------- Gestos ----------
+  const inSettingsCorner = (x, y) => x < innerWidth * 0.4 && y < innerHeight * 0.16;
+  const inFlash = (x, y) => {
+    const r = $('flash').getBoundingClientRect();
+    return cfg.quick ? (x > r.left - 25 && x < r.right + 25 && y > r.top - 25 && y < r.bottom + 25)
+                     : (x < innerWidth * 0.33 && y > innerHeight * 0.85);
+  };
+  const onTime = (x, y) => {
+    const r = timeEl.getBoundingClientRect();
+    return x > r.left - 20 && x < r.right + 20 && y > r.top - 20 && y < r.bottom + 20;
+  };
+
+  let press = null;
+  stage.addEventListener('pointerdown', e => {
+    keepAwake();
+    const p = { x: e.clientX, y: e.clientY, t: Date.now(), long: false, moved: false };
+    p.timer = setTimeout(() => {
+      p.long = true;
+      if (inSettingsCorner(p.x, p.y)) openSettings();
+      else if (inFlash(p.x, p.y)) {
+        $('flash').classList.add('lit');
+        setTimeout(() => $('flash').classList.remove('lit'), 450);
+        reset();
+      }
+    }, 900);
+    press = p;
+  });
+  stage.addEventListener('pointermove', e => {
+    if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 18) { press.moved = true; clearTimeout(press.timer); }
+  });
+  const end = () => {
+    if (!press) return;
+    clearTimeout(press.timer);
+    const p = press; press = null;
+    if (p.long || p.moved || Date.now() - p.t > 700) return;
+    onTap(p.x, p.y);
+  };
+  stage.addEventListener('pointerup', end);
+  stage.addEventListener('pointercancel', () => { if (press) clearTimeout(press.timer); press = null; });
+  document.addEventListener('contextmenu', e => e.preventDefault());
+  document.addEventListener('gesturestart', e => e.preventDefault());
+
+  function onTap(x, y) {
+    if (state === 'idle') {
+      const z = zoneAt(x, y);
+      if (z) arm(z);
+    } else if (state === 'armed') {
+      if (cfg.trigger === 'any' || onTime(x, y)) begin();
+    }
+    // waiting / counting / done: ignorar toques
+  }
+
+  // ---------- Pantalla siempre encendida ----------
+  let wl = null;
+  async function keepAwake() {
+    try {
+      if ('wakeLock' in navigator && !wl && document.visibilityState === 'visible') {
+        wl = await navigator.wakeLock.request('screen');
+        wl.addEventListener('release', () => { wl = null; });
+      }
+    } catch {}
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { keepAwake(); render(); } });
+
+  // ---------- Aspecto ----------
+  function applyLook() {
+    const w = $('wall');
+    if (cfg.wall === 'img' && cfg.img) w.style.background = `center/cover no-repeat url(${cfg.img})`;
+    else w.style.background = WALLS[cfg.wall] || WALLS.g0;
+    document.documentElement.style.setProperty('--clock', cfg.clockColor);
+    stage.classList.toggle('noQuick', !cfg.quick);
+    buildGuide();
+    lastStr = ''; render();
+  }
+
+  // ---------- Panel de ajustes ----------
+  const S = $('settings');
+  function openSettings() {
+    clearTimers();
+    syncForm();
+    S.classList.add('open');
+    S.scrollTop = 0;
+  }
+  function closeSettings() {
+    S.classList.remove('open');
+    cfg.seen = true; save();
+    applyLook(); reset();
+  }
+  $('closeBtn').onclick = closeSettings;
+  $('tryBtn').onclick = closeSettings;
+  $('resetCfg').onclick = () => {
+    if (!confirm('¿Restablecer todos los ajustes?')) return;
+    cfg = Object.assign({}, DEFAULTS, { seen: true }); save(); syncForm(); applyLook();
+  };
+
+  const nums = { step: v => v.toFixed(2) + ' s', delay: v => v.toFixed(1) + ' s', margin: v => v.toFixed(1) + ' s' };
+  function syncForm() {
+    for (const k of ['unit', 'layout', 'startMode', 'trigger']) $(k).value = String(cfg[k]);
+    for (const k of ['dotOn', 'guideOn', 'h24', 'lead', 'quick']) $(k).checked = !!cfg[k];
+    for (const k in nums) { $(k).value = cfg[k]; $(k + 'V').textContent = nums[k](+cfg[k]); }
+    $('clockColor').value = cfg.clockColor;
+    buildSwatches();
+  }
+  for (const k of ['unit', 'layout', 'startMode', 'trigger']) $(k).onchange = e => { cfg[k] = k === 'unit' ? +e.target.value : e.target.value; save(); };
+  for (const k of ['dotOn', 'guideOn', 'h24', 'lead', 'quick']) $(k).onchange = e => { cfg[k] = e.target.checked; save(); };
+  for (const k in nums) $(k).oninput = e => { cfg[k] = +e.target.value; $(k + 'V').textContent = nums[k](cfg[k]); save(); };
+  $('clockColor').oninput = e => { cfg.clockColor = e.target.value; save(); };
+
+  function buildSwatches() {
+    const box = $('swatches');
+    box.innerHTML = '';
+    const keys = Object.keys(WALLS).concat(cfg.img ? ['img'] : []);
+    keys.forEach(k => {
+      const d = document.createElement('div');
+      d.className = 'swatch' + (cfg.wall === k ? ' sel' : '');
+      d.style.background = k === 'img' ? `center/cover url(${cfg.img})` : WALLS[k];
+      d.onclick = () => { cfg.wall = k; save(); buildSwatches(); };
+      box.appendChild(d);
+    });
+  }
+
+  $('pickImg').onclick = () => $('file').click();
+  $('file').onchange = e => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const img = new Image();
+    img.onload = () => {
+      // reducir para que quepa en localStorage
+      const max = 1400, sc = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      cfg.img = c.toDataURL('image/jpeg', 0.82);
+      cfg.wall = 'img'; save(); buildSwatches();
+      URL.revokeObjectURL(img.src);
+    };
+    img.src = URL.createObjectURL(f);
+  };
+
+  // ---------- Icono y manifest (para "Añadir a pantalla de inicio") ----------
+  (function makeIcon() {
+    const c = document.createElement('canvas'); c.width = c.height = 180;
+    const g = c.getContext('2d');
+    const grd = g.createLinearGradient(0, 0, 0, 180); grd.addColorStop(0, '#2c2c2e'); grd.addColorStop(1, '#000');
+    g.fillStyle = grd; g.fillRect(0, 0, 180, 180);
+    g.strokeStyle = '#fff'; g.lineWidth = 9; g.lineCap = 'round';
+    g.beginPath(); g.arc(90, 90, 55, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.moveTo(90, 90); g.lineTo(90, 55); g.moveTo(90, 90); g.lineTo(117, 104); g.stroke();
+    g.fillStyle = '#ff9f0a'; g.beginPath(); g.arc(90, 90, 7, 0, Math.PI * 2); g.fill();
+    const url = c.toDataURL('image/png');
+    $('touchIcon').href = url;
+    const manifest = { name: 'Hora', short_name: 'Hora', display: 'standalone', background_color: '#000', theme_color: '#000',
+      start_url: location.href.split('#')[0], icons: [{ src: url, sizes: '180x180', type: 'image/png' }] };
+    $('manifestLink').href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(manifest));
+  })();
+
+  // ---------- Arranque ----------
+  applyLook();
+  reset();
+  setInterval(render, 500);
+  if (!cfg.seen) openSettings();
+})();
+</script>
+</body>
+</html>
