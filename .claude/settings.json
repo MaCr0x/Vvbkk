@@ -1,10 +1,20 @@
 {
+  "enabledPlugins": {
+    "codex@openai-codex": true,
+    "rea@rea": true
+  },
   "extraKnownMarketplaces": {
     "openai-codex": {
-      "source": { "source": "github", "repo": "openai/codex-plugin-cc" }
+      "source": {
+        "source": "github",
+        "repo": "openai/codex-plugin-cc"
+      }
+    },
+    "rea": {
+      "source": {
+        "source": "github",
+        "repo": "morluto/rea"
+      }
     }
-  },
-  "enabledPlugins": {
-    "codex@openai-codex": true
   }
 }
